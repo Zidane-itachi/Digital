@@ -1,7 +1,7 @@
 from flask import Blueprint, render_template, redirect, url_for, request, flash, session
 from extensions import db
-from models import User, Order
-from forms import RegistrationForm, LoginForm
+from app.models import User, Order
+from app.forms import RegistrationForm, LoginForm
 from werkzeug.security import generate_password_hash, check_password_hash
 
 
@@ -79,7 +79,7 @@ def admin_dashboard():
         flash('Accès réservé aux administrateurs.', 'danger')
         return redirect(url_for('index'))
 
-    from models import Product
+    from app.models import Product
 
     total_products = Product.query.count()
     active_products = Product.query.filter_by(is_active=True).count()

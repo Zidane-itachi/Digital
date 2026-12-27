@@ -181,7 +181,7 @@
                             <!-- Produit info -->
                             <div class="flex-1 min-w-0">
                                 <h3 class="font-bold text-lg">{{ item.product.name }}</h3>
-                                <p class="text-gray-400 text-sm mt-1">{{ item.product.description.substring(0, 60) }}{{ item.product.description.length > 60 ? '...' : '' }}</p>
+                                <p class="text-gray-400 text-sm mt-1">{{ item.product.description | truncate(63, true, '...') }}</p>
                             </div>
 
                             <!-- Quantité -->

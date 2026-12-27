@@ -188,10 +188,9 @@
                 <h2 class="text-2xl font-bold mb-6">Paiement</h2>
 
                 <!-- Messages d'erreur/succès -->
-                {% with errors = get_flash_messages(with_categories=true) %}
+                {% with errors = get_flashed_messages(with_categories=true) %}
                 {% if errors %}
                 <div id="payment-errors" class="alert alert-error mb-6"></div>
-                {% endif %}
                 {% endif %}
                 {% endwith %}
 
@@ -231,7 +230,7 @@
                         </div>
 
                         <div id="manual-payment-details" class="mt-4 p-4 bg-gray-900/50 rounded-lg hidden">
-                            <p class="text-gray-400 text-sm">Référence de transaction : MANUAL-{{ order.id if 'order' in dir() else 'N/A' }}</p>
+                            <p class="text-gray-400 text-sm">Référence de transaction : MANUAL-{{ order.id if order is defined and order else 'N/A' }}</p>
                             <p class="text-gray-500 text-xs mt-2">Après validation de votre paiement, un token de téléchargement vous sera envoyé.</p>
                         </div>
                     </div>
@@ -251,6 +250,7 @@
                     <span class="price-tag">{{ total | currency_format }} FCFA</span>
                 </p>
             </div>
+            {% endif %}
         </div>
     </main>
 

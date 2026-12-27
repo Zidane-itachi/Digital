@@ -2,8 +2,8 @@ import os
 import os
 from flask import Blueprint, render_template, redirect, url_for, request, flash, jsonify, session, send_from_directory
 from extensions import db
-from models import User, Product, Order, OrderItem, DownloadToken
-from forms import RegistrationForm, LoginForm
+from app.models import User, Product, Order, OrderItem, DownloadToken
+from app.forms import RegistrationForm, LoginForm
 from werkzeug.security import generate_password_hash, check_password_hash
 import stripe
 import uuid
@@ -240,7 +240,7 @@ def checkout():
 
 @main_bp.route('/download/<token>')
 def download(token):
-    from models import DownloadToken
+    from app.models import DownloadToken
     dt = DownloadToken.query.filter_by(token=token).first_or_404()
 
     if dt.used:
@@ -353,12 +353,14 @@ def mark_paid():
 
 
 # Filtre Jinja2 pour le formatage devise
+@main_bp.app_template_filter('currency_format')
+def currency_format(cents):
+    """Formate un montant en centimes en FCFA."""
+    return f"{(cents or 0) / 100:.0f}"
+
+
 @main_bp.context_processor
 def utility_processor():
-    def currency_format(cents):
-        """Formate un montant en centimes en FCFA."""
-        return f"{cents / 100:.0f}"
-
     return dict(currency_format=currency_format)
 
 
