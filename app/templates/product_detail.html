@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${product.name} - DigiStore</title>
+    <title>{{ product.name }} - DigiStore</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -91,13 +91,18 @@
             </a>
 
             <div class="hidden md:flex items-center gap-8">
-                <a href="#" class="nav-bounce nav-link text-gray-400 hover:text-white transition-colors">Accueil</a>
-                <a href="#" class="nav-bounce nav-link text-gray-400 hover:text-white transition-colors">Catalogue</a>
-            </div>
-
-            <div class="flex items-center gap-3">
-                <a href="/login" class="btn-secondary text-sm py-2 px-4">Connexion</a>
-                <a href="/register" class="btn-primary text-sm py-2 px-4">Inscription</a>
+  <a href="/" class="nav-bounce nav-link text-gray-400 hover:text-white transition-colors">Accueil</a>
+  <a href="/#catalogue" class="nav-bounce nav-link text-gray-400 hover:text-white transition-colors">Catalogue</a>
+  </div>
+  
+  <div class="flex items-center gap-3">
+  {% if 'user_id' in session %}
+  <a href="/cart" class="btn-secondary text-sm py-2 px-4">Panier</a>
+  <a href="/logout" class="btn-primary text-sm py-2 px-4">Déconnexion</a>
+  {% else %}
+  <a href="/login" class="btn-secondary text-sm py-2 px-4">Connexion</a>
+  <a href="/register" class="btn-primary text-sm py-2 px-4">Inscription</a>
+  {% endif %}
             </div>
         </div>
     </nav>
@@ -112,9 +117,11 @@
                 Accueil
             </a>
             <span class="mx-2">/</span>
-            <span>${product.name}</span>
+            <span>{{ product.name }}</span>
         </div>
     </div>
+
+    {% set price_label = '{:,.0f}'.format(product.price_cents / 100).replace(',', ' ') %}
 
     <!-- Product Detail -->
     <main class="py-24 max-w-4xl mx-auto px-6">
@@ -122,8 +129,8 @@
             <!-- Image Gallery -->
             <div>
                 <div class="relative">
-                    <img src="${product.cover_image || '/covers/placeholder.jpg'}"
-                         alt="${product.name}"
+                    <img src="{{ product.cover_image or '/covers/placeholder.jpg' }}"
+                         alt="{{ product.name }}"
                          class="w-full h-[500px] object-cover rounded-lg mb-6 transition-opacity duration-300"
                          style="object-fit: contain;">
                     <div class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
@@ -132,40 +139,32 @@
 
             <!-- Product Info -->
             <div>
-                <h1 class="text-4xl md:text-5xl font-bold tracking-tight mb-4">${product.name}</h1>
+                <h1 class="text-4xl md:text-5xl font-bold tracking-tight mb-4">{{ product.name }}</h1>
                 <div class="flex items-center gap-2 mb-6">
-                    <span class="product-badge text-sm">${product.type}</span>
-                    <span class="price-tag text-2xl">${(product.price_cents / 100).toLocaleString()} FCFA</span>
+                    <span class="product-badge text-sm">{{ product.type }}</span>
+                    <span class="price-tag text-2xl">{{ price_label }} FCFA</span>
                 </div>
 
-                <p class="text-gray-400 text-base mb-6 line-clamp-4">${product.description}</p>
+                <p class="text-gray-400 text-base mb-6 line-clamp-4">{{ product.description }}</p>
 
                 <div class="meta-info mb-8">
-                    <span>Type : ${product.type}</span>
+                    <span>Type : {{ product.type }}</span>
                     <span>•</span>
-                    <span>Publié le ${product.created_at ? product.created_at.toLocaleDateString('fr-FR') : 'N/A'}</span>
+                    <span>Publié le {{ product.created_at.strftime('%d/%m/%Y') if product.created_at else 'N/A' }}</span>
                 </div>
 
                 <!-- Actions -->
-                <div class="space-y-4">
-                    <form action="/checkout" method="POST" id="buy-form">
-                        <input type="hidden" name="product_id" value="${product.id}">
-                        <input type="hidden" name="quantity" value="1">
-                        <button type="submit" class="btn-primary">
-                            Acheter pour ${(product.price_cents / 100).toLocaleString()} FCFA
-                        </button>
-                    </form>
-
-                    <button class="btn-secondary w-full" onclick="window.location='/product/${product.id}'">
-                        Voir les détails
+                <form action="{{ url_for('main.cart_add', product_id=product.id) }}" method="POST">
+                    <button type="submit" class="btn-primary">
+                        Ajouter au panier · {{ price_label }} FCFA
                     </button>
-                </div>
+                </form>
             </div>
         </div>
     </main>
 
     <!-- Download section at bottom for logged-in users -->
-    <div id="download-section" class="py-16 border-t border-gray-900/20 hidden">
+    <div id="download-section" class="py-16 border-t border-gray-900/20 {{ '' if 'user_id' in session else 'hidden' }}">
         <div class="max-w-2xl mx-auto px-6 text-center">
             <h2 class="text-3xl font-bold mb-4">Vos téléchargements</h2>
             <p class="text-gray-400 mb-6">Après achat, accédez à vos fichiers ici</p>
@@ -173,47 +172,5 @@
         </div>
     </div>
 
-    <script>
-        // Vérifier si l'utilisateur est connecté (simulé)
-        const isLoggedIn = false; // À remplacer par une vraie vérification
-
-        if (isLoggedIn) {
-            document.getElementById('download-section').classList.remove('hidden');
-        }
-
-        // Gestion du formulaire d'achat
-        const buyForm = document.getElementById('buy-form');
-        if (buyForm) {
-            buyForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-
-                const formData = new FormData(buyForm);
-                const productId = formData.get('product_id');
-                const quantity = formData.get('quantity');
-
-                try {
-                    const response = await fetch(`/checkout`, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                        },
-                        body: JSON.stringify({ product_id: productId, quantity })
-                    });
-
-                    const data = await response.json();
-
-                    if (data.success) {
-                        // Rediriger vers la page de téléchargement avec le token
-                        window.location.href = `/download/${data.token}`;
-                    } else {
-                        alert('Erreur lors de l\'achat. Veuillez réessayer.');
-                    }
-                } catch (error) {
-                    console.error('Erreur:', error);
-                    alert('Une erreur est survenue. Veuillez réessayer.');
-                }
-            });
-        }
-    </script>
 </body>
 </html>

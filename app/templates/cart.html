@@ -193,7 +193,7 @@
 
                             <!-- Prix -->
                             <span class="price-small text-right flex-1">
-                                {{ (item.subtotal_cents / 100).toLocaleString() }} FCFA
+                                {{ '{:,.0f}'.format(item.subtotal_cents / 100).replace(',', ' ') }} FCFA
                             </span>
                         </div>
                     </div>
@@ -203,7 +203,7 @@
                 <!-- Total -->
                 <div class="flex justify-between mt-6 pt-6 border-t border-gray-900/20">
                     <span class="text-lg font-bold">Total</span>
-                    <span class="price-tag">{{ (total / 100).toLocaleString() }} FCFA</span>
+                    <span class="price-tag">{{ '{:,.0f}'.format(total / 100).replace(',', ' ') }} FCFA</span>
                 </div>
 
                 <!-- Boutons d'action -->
