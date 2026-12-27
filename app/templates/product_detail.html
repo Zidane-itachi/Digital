@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${product.name} - DigiStore</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --bg-secondary: #12121a;
+            --fg: #e8e8f0;
+            --muted: #6b6b80;
+            --accent: #ff6b35;
+            --accent-hover: #e55a2b;
+            --card: #1a1a24;
+            --border: #2a2a3a;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .bg-pattern {
+            position: fixed;
+            inset: 0;
+            background-image:
+                radial-gradient(circle at 20% 80%, rgba(255, 107, 53, 0.03) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(255, 107, 53, 0.02) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .nav-link { position: relative; }
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: var(--accent);
+            transition: width 0.3s ease;
+        }
+        .nav-link:hover::after { width: 100%; }
+
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 14px;
+            transition: color 0.2s;
+        }
+        .back-link:hover { color: var(--fg); }
+
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
+        .btn-primary { background: var(--accent); color: white; padding: 12px 24px; border-radius: 8px; border: none; font-weight: 600; cursor: pointer; width: 100%; }
+        .btn-primary:hover { background: var(--accent-hover); }
+        .btn-secondary { background: transparent; color: var(--muted); padding: 12px 24px; border-radius: 8px; border: 1px solid var(--border); font-weight: 500; cursor: pointer; }
+
+        .price-tag { color: var(--accent); font-weight: 700; font-size: 20px; }
+        .price-small { color: var(--muted); font-size: 14px; }
+
+        .meta-info { color: var(--muted); font-size: 14px; margin-top: 12px; }
+
+        @media (max-width: 640px) {
+            .max-w-2xl { max-width: 100% !important; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Background pattern -->
+    <div class="bg-pattern"></div>
+
+    <!-- Navigation -->
+    <nav class="navbar-border bg-opacity-nav border-b border-gray-900/50 backdrop-blur-sm fixed top-0 left-0 right-0 z-50">
+        <div class="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
+            <a href="/" class="text-2xl font-bold tracking-tight">
+                <span class="text-accent">Digi</span>Store
+            </a>
+
+            <div class="hidden md:flex items-center gap-8">
+                <a href="#" class="nav-bounce nav-link text-gray-400 hover:text-white transition-colors">Accueil</a>
+                <a href="#" class="nav-bounce nav-link text-gray-400 hover:text-white transition-colors">Catalogue</a>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <a href="/login" class="btn-secondary text-sm py-2 px-4">Connexion</a>
+                <a href="/register" class="btn-primary text-sm py-2 px-4">Inscription</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Breadcrumbs -->
+    <div class="py-6 border-y border-gray-900/20">
+        <div class="max-w-7xl mx-auto px-6">
+            <a href="/" class="back-link" aria-label="Retour à l'accueil">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M15 18l-6-6l6-6"/>
+                </svg>
+                Accueil
+            </a>
+            <span class="mx-2">/</span>
+            <span>${product.name}</span>
+        </div>
+    </div>
+
+    <!-- Product Detail -->
+    <main class="py-24 max-w-4xl mx-auto px-6">
+        <div class="grid lg:grid-cols-2 gap-12 items-center">
+            <!-- Image Gallery -->
+            <div>
+                <div class="relative">
+                    <img src="${product.cover_image || '/covers/placeholder.jpg'}"
+                         alt="${product.name}"
+                         class="w-full h-[500px] object-cover rounded-lg mb-6 transition-opacity duration-300"
+                         style="object-fit: contain;">
+                    <div class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                </div>
+            </div>
+
+            <!-- Product Info -->
+            <div>
+                <h1 class="text-4xl md:text-5xl font-bold tracking-tight mb-4">${product.name}</h1>
+                <div class="flex items-center gap-2 mb-6">
+                    <span class="product-badge text-sm">${product.type}</span>
+                    <span class="price-tag text-2xl">${(product.price_cents / 100).toLocaleString()} FCFA</span>
+                </div>
+
+                <p class="text-gray-400 text-base mb-6 line-clamp-4">${product.description}</p>
+
+                <div class="meta-info mb-8">
+                    <span>Type : ${product.type}</span>
+                    <span>•</span>
+                    <span>Publié le ${product.created_at ? product.created_at.toLocaleDateString('fr-FR') : 'N/A'}</span>
+                </div>
+
+                <!-- Actions -->
+                <div class="space-y-4">
+                    <form action="/checkout" method="POST" id="buy-form">
+                        <input type="hidden" name="product_id" value="${product.id}">
+                        <input type="hidden" name="quantity" value="1">
+                        <button type="submit" class="btn-primary">
+                            Acheter pour ${(product.price_cents / 100).toLocaleString()} FCFA
+                        </button>
+                    </form>
+
+                    <button class="btn-secondary w-full" onclick="window.location='/product/${product.id}'">
+                        Voir les détails
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Download section at bottom for logged-in users -->
+    <div id="download-section" class="py-16 border-t border-gray-900/20 hidden">
+        <div class="max-w-2xl mx-auto px-6 text-center">
+            <h2 class="text-3xl font-bold mb-4">Vos téléchargements</h2>
+            <p class="text-gray-400 mb-6">Après achat, accédez à vos fichiers ici</p>
+            <p class="text-sm text-gray-500">Un token de téléchargement vous sera envoyé par email et restera valide 30 jours</p>
+        </div>
+    </div>
+
+    <script>
+        // Vérifier si l'utilisateur est connecté (simulé)
+        const isLoggedIn = false; // À remplacer par une vraie vérification
+
+        if (isLoggedIn) {
+            document.getElementById('download-section').classList.remove('hidden');
+        }
+
+        // Gestion du formulaire d'achat
+        const buyForm = document.getElementById('buy-form');
+        if (buyForm) {
+            buyForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+
+                const formData = new FormData(buyForm);
+                const productId = formData.get('product_id');
+                const quantity = formData.get('quantity');
+
+                try {
+                    const response = await fetch(`/checkout`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ product_id: productId, quantity })
+                    });
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        // Rediriger vers la page de téléchargement avec le token
+                        window.location.href = `/download/${data.token}`;
+                    } else {
+                        alert('Erreur lors de l\'achat. Veuillez réessayer.');
+                    }
+                } catch (error) {
+                    console.error('Erreur:', error);
+                    alert('Une erreur est survenue. Veuillez réessayer.');
+                }
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panier - DigiStore</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --bg-secondary: #12121a;
+            --fg: #e8e8f0;
+            --muted: #6b6b80;
+            --accent: #ff6b35;
+            --accent-hover: #e55a2b;
+            --card: #1a1a24;
+            --border: #2a2a3a;
+            --error: #ef4444;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .bg-pattern {
+            position: fixed;
+            inset: 0;
+            background-image:
+                radial-gradient(circle at 20% 80%, rgba(255, 107, 53, 0.03) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(255, 107, 53, 0.02) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .nav-link { position: relative; }
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: var(--accent);
+            transition: width 0.3s ease;
+        }
+        .nav-link:hover::after { width: 100%; }
+
+        .max-w-2xl { max-width: 400px; margin: 0 auto; }
+        .py-12 { padding-top: 3rem; padding-bottom: 3rem; }
+        .py-8 { padding-top: 2rem; padding-bottom: 2rem; }
+
+        .form-input {
+            width: 100%;
+            padding: 14px 16px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--fg);
+            font-size: 14px;
+            margin-bottom: 12px;
+            transition: border-color 0.2s ease;
+        }
+        .form-input:focus { outline: none; border-color: var(--accent); }
+        .form-input::placeholder { color: var(--muted); }
+
+        .btn-primary {
+            width: 100%;
+            background: var(--accent);
+            color: white;
+            padding: 14px 24px;
+            border-radius: 8px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 14px;
+            margin-top: 8px;
+            transition: background 0.2s ease;
+        }
+        .btn-primary:hover { background: var(--accent-hover); }
+
+        .link-text {
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 14px;
+        }
+        .link-text:hover { color: var(--fg); }
+
+        .alert {
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+        .alert-success { background: rgba(34, 197, 94, 0.1); border: 1px solid #22c55e; color: #22c55e; }
+        .alert-error { background: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; color: #ef4444; }
+        .alert-warning { background: rgba(245, 158, 11, 0.1); border: 1px solid #f59e0b; color: #f59e0b; }
+
+        .cart-item {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 12px;
+            transition: all 0.2s ease;
+        }
+        .cart-item:hover { border-color: var(--accent); }
+
+        .price-tag { color: var(--accent); font-weight: 700; }
+        .price-small { color: var(--muted); font-size: 14px; }
+
+        .qty-input {
+            width: 60px;
+            padding: 8px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--fg);
+            font-size: 14px;
+            text-align: center;
+        }
+        .qty-input:focus { outline: none; border-color: var(--accent); }
+    </style>
+</head>
+<body>
+    <!-- Background pattern -->
+    <div class="bg-pattern"></div>
+
+    <!-- Navigation -->
+    <nav class="navbar-border bg-opacity-nav border-b border-gray-900/50 backdrop-blur-sm fixed top-0 left-0 right-0 z-50">
+        <div class="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
+            <a href="/" class="text-2xl font-bold tracking-tight">
+                <span class="text-accent">Digi</span>Store
+            </a>
+
+            <div class="hidden md:flex items-center gap-8">
+                <a href="#" class="nav-bounce nav-link text-gray-400 hover:text-white transition-colors">Accueil</a>
+                <a href="#" class="nav-bounce nav-link text-gray-400 hover:text-white transition-colors">Catalogue</a>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <a href="/cart" class="btn-secondary text-sm py-2 px-4">Panier</a>
+                <a href="/login" class="btn-primary text-sm py-2 px-4">Connecté</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Page Content -->
+    <main class="pt-20 md:pt-32 pb-12">
+        <div class="max-w-2xl mx-auto px-6">
+
+            <!-- Vérifier si panier vide -->
+            {% with messages = get_flashed_messages() %}
+            {% if messages %}
+            <div class="mb-6">
+                {% for msg in messages %}
+                <div class="alert alert-{{ msg[1] if 'danger' in msg[1] or 'warning' in msg[1] else 'success' }}">
+                    {{ msg[0] }}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% endwith %}
+
+            <!-- Section Panier -->
+            {% if cart_items %}
+            <div class="bg-card p-8 rounded-lg mb-8 border border-gray-900/30">
+                <h2 class="text-2xl font-bold mb-6">Mon panier</h2>
+
+                <div class="space-y-4">
+                    {% for item in cart_items %}
+                    <div class="cart-item p-4 border-b border-gray-900/20 last:border-0">
+                        <div class="flex items-start gap-4">
+                            <!-- Produit info -->
+                            <div class="flex-1 min-w-0">
+                                <h3 class="font-bold text-lg">{{ item.product.name }}</h3>
+                                <p class="text-gray-400 text-sm mt-1">{{ item.product.description.substring(0, 60) }}{{ item.product.description.length > 60 ? '...' : '' }}</p>
+                            </div>
+
+                            <!-- Quantité -->
+                            <div class="flex items-center gap-2 w-24">
+                                <button class="btn-secondary py-2 px-2 decrease-qty" data-product-id="{{ item.product.id }}" data-max="{{ item.product.stock | default(999) }}" min="1">-</button>
+                                <input type="number" class="qty-input" value="{{ item.quantity }}" min="1" max="{{ item.product.stock | default(999) }}" data-product-id="{{ item.product.id }}">
+                                <button class="btn-secondary py-2 px-2 increase-qty" data-product-id="{{ item.product.id }}" data-min="1">+</button>
+                            </div>
+
+                            <!-- Prix -->
+                            <span class="price-small text-right flex-1">
+                                {{ (item.subtotal_cents / 100).toLocaleString() }} FCFA
+                            </span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- Total -->
+                <div class="flex justify-between mt-6 pt-6 border-t border-gray-900/20">
+                    <span class="text-lg font-bold">Total</span>
+                    <span class="price-tag">{{ (total / 100).toLocaleString() }} FCFA</span>
+                </div>
+
+                <!-- Boutons d'action -->
+                <div class="mt-6">
+                    <a href="/checkout" class="btn-primary w-full">
+                        Passer à la caisse
+                    </a>
+                    <button onclick="clearCart()" class="btn-secondary w-full mt-2">
+                        Vider le panier
+                    </button>
+                </div>
+            </div>
+            {% else %}
+            <div class="bg-card p-8 rounded-lg text-center border border-gray-900/30">
+                <p class="text-gray-400 text-lg mb-4">Votre panier est vide</p>
+                <a href="/" class="btn-primary">Continuer vos achats</a>
+            </div>
+            {% endif %}
+        </div>
+    </main>
+
+    <script>
+        // Gestion de la quantité dans le panier
+        document.querySelectorAll('.increase-qty').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const input = this.previousElementSibling;
+                if (parseInt(input.value) < parseInt(input.max)) {
+                    input.value = parseInt(input.value) + 1;
+                }
+            });
+        });
+
+        document.querySelectorAll('.decrease-qty').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const input = this.nextElementSibling;
+                if (parseInt(input.value) > parseInt(input.min)) {
+                    input.value = parseInt(input.value) - 1;
+                }
+            });
+        });
+
+        // Fonction pour vider le panier
+        function clearCart() {
+            fetch('/cart/clear', { method: 'POST' })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        location.reload();
+                    }
+                });
+        }
+    </script>
+</body>
+</html>

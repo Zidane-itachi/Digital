@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Paiement - DigiStore</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --bg-secondary: #12121a;
+            --fg: #e8e8f0;
+            --muted: #6b6b80;
+            --accent: #ff6b35;
+            --accent-hover: #e55a2b;
+            --card: #1a1a24;
+            --border: #2a2a3a;
+            --error: #ef4444;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .bg-pattern {
+            position: fixed;
+            inset: 0;
+            background-image:
+                radial-gradient(circle at 20% 80%, rgba(255, 107, 53, 0.03) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(255, 107, 53, 0.02) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .nav-link { position: relative; }
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: var(--accent);
+            transition: width 0.3s ease;
+        }
+        .nav-link:hover::after { width: 100%; }
+
+        .max-w-2xl { max-width: 400px; margin: 0 auto; }
+        .py-12 { padding-top: 3rem; padding-bottom: 3rem; }
+        .py-8 { padding-top: 2rem; padding-bottom: 2rem; }
+
+        .form-input {
+            width: 100%;
+            padding: 14px 16px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--fg);
+            font-size: 14px;
+            margin-bottom: 12px;
+            transition: border-color 0.2s ease;
+        }
+        .form-input:focus { outline: none; border-color: var(--accent); }
+        .form-input::placeholder { color: var(--muted); }
+
+        .btn-primary {
+            width: 100%;
+            background: var(--accent);
+            color: white;
+            padding: 14px 24px;
+            border-radius: 8px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 14px;
+            margin-top: 8px;
+            transition: background 0.2s ease;
+        }
+        .btn-primary:hover { background: var(--accent-hover); }
+
+        .link-text {
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 14px;
+        }
+        .link-text:hover { color: var(--fg); }
+
+        .alert {
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+        .alert-success { background: rgba(34, 197, 94, 0.1); border: 1px solid #22c55e; color: #22c55e; }
+        .alert-error { background: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; color: #ef4444; }
+        .alert-warning { background: rgba(245, 158, 11, 0.1); border: 1px solid #f59e0b; color: #f59e0b; }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .payment-methods {
+            display: flex;
+            gap: 12px;
+            margin-top: 16px;
+        }
+        .payment-method {
+            flex: 1;
+            padding: 12px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .payment-method:hover { border-color: var(--accent); }
+        .payment-method.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+        .payment-method svg { width: 20px; height: 20px; }
+
+        .stripe-hosted {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Background pattern -->
+    <div class="bg-pattern"></div>
+
+    <!-- Navigation -->
+    <nav class="navbar-border bg-opacity-nav border-b border-gray-900/50 backdrop-blur-sm fixed top-0 left-0 right-0 z-50">
+        <div class="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
+            <a href="/" class="text-2xl font-bold tracking-tight">
+                <span class="text-accent">Digi</span>Store
+            </a>
+
+            <div class="hidden md:flex items-center gap-8">
+                <a href="#" class="nav-bounce nav-link text-gray-400 hover:text-white transition-colors">Accueil</a>
+                <a href="#" class="nav-bounce nav-link text-gray-400 hover:text-white transition-colors">Catalogue</a>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <a href="/cart" class="btn-secondary text-sm py-2 px-4">Panier</a>
+                <a href="/login" class="btn-primary text-sm py-2 px-4">Connecté</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Page Content -->
+    <main class="pt-20 md:pt-32 pb-12">
+        <div class="max-w-2xl mx-auto px-6">
+
+            <!-- Vérifier messages flash -->
+            {% with messages = get_flashed_messages() %}
+            {% if messages %}
+            <div class="mb-6">
+                {% for msg in messages %}
+                <div class="alert alert-{{ msg[1] if 'danger' in msg[1] or 'warning' in msg[1] else 'success' }}">
+                    {{ msg[0] }}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% endwith %}
+
+            <!-- Vérifier panier vide -->
+            {% if not cart_items %}
+            <div class="bg-card p-8 rounded-lg text-center border border-gray-900/30">
+                <p class="text-gray-400 text-lg mb-4">Votre panier est vide</p>
+                <a href="/" class="btn-primary">Continuer vos achats</a>
+            </div>
+            {% else %}
+            <!-- Formulaire de paiement -->
+            <div class="bg-card p-8 rounded-lg border border-gray-900/30">
+                <h2 class="text-2xl font-bold mb-6">Paiement</h2>
+
+                <!-- Messages d'erreur/succès -->
+                {% with errors = get_flash_messages(with_categories=true) %}
+                {% if errors %}
+                <div id="payment-errors" class="alert alert-error mb-6"></div>
+                {% endif %}
+                {% endif %}
+                {% endwith %}
+
+                <form id="payment-form">
+                    <input type="hidden" name="amount" value="{{ total }}">
+
+                    <!-- Informations Stripe -->
+                    <div class="stripe-hosted">
+                        <!-- Stripe Elements seront insérés par JS -->
+                    </div>
+
+                    <!-- Ou : paiement manuel (fallback) -->
+                    <div class="space-y-4 mb-6">
+                        <h3 class="text-semibold mb-3">Mode paiement manuel</h3>
+
+                        <div class="payment-methods">
+                            <div class="payment-method selected" data-method="stripe">
+                                <svg viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M18.36 9.12a.75.75 0 0 0-.53-.25h-.62c-.31 0-.52.12-.66.35l-2.18 3.33a.75.75 0 0 0-.18.59l.61 1.52c.16.28.46.48.82.48s.66-.2 .82-.48l.61-1.52a.75.75 0 0 0-.18-.59l-2.18-3.33a.75.75 0 0 0-.66-.35h-.62c-.13 0-.31-.06-.44-.17l-1.66-2.45a.75.75 0 0 0-.53-.25L7.56 1.65a.75.75 0 0 0-.18-.08l-.01-.01L.51 8.25a.75.75 0 0 0-.01 1.06l.01.01.36 1.76c.1.38.43.78.85.78h13.14c.42 0.01.75-.39.85-.78l.36-1.76l.01-.01a.75.75 0 0 0-.01-1.06l-.38-.38L3.07 5.09a.75.75 0 0 0-.18-.08l-.01-.01L1.11 10.1a.75.75 0 0 0 .01 1.06l.01.01.34 1.76c.1.38.43.78.85.78h13.14c.42 0 .75-.39.85-.78l.35-1.76.01-.01a.75.75 0 0 0 .01-1.06l-.01-.01L20.77 7.55a.75.75 0 0 0-.18-.08l-.01-.01L18.36 9.12zM6.75 15.51a2.76 2.76 0 0 1-1.76-.75l-2.17 3.33a.75.75 0 0 1-.53-.25h-.62a.75.75 0 0 1-.66-.35l-2.18-3.33a.75.75 0 0 1-.18-.59l.61 1.52c.16.28.46.48.82.48s.66-.2.82-.48l.61-1.52a.75.75 0 0 1-.18-.59l-2.18-3.33h-.62c-.31 0-.52.12-.66.35l-2.18 3.33a.75.75 0 0 1-.53.25L5. 9.25 3.54 12.35a.75.75 0 0 1-.18.58l.01.01L1.3 15.75a.75.75 0 0 1-.01 1.06l.01.01.35 1.76c.1.38.43.78.85.78h13.14c.42 0 .75-.39.85-.78l.35-1.76.01-.01a.75.75 0 0 1 .01-1.06l-.01-.01L8.7 20.1a.75.75 0 0 1 .01 1.06l.01.01.34-1.76c.1-.38.43-.78.85-.78h13.14c.42 0 .75-.39.85-.78l.34 1.76.01.01a.75.75 0 0 1 .01 1.06l.01.01L17.25 22.85a.75.75 0 0 1-.53.25h-.62c-.31 0-.52.12-.66.35l-2.18 3.33a.75.75 0 0 1-.18.59l.61 1.52c.16.28.46.48.82.48s.66-.2.82-.48l.61-1.52a.75.75 0 0 1-.18.59l-2.18-3.33h-.62c-.31 0-.52.12-.66.35l-2.18 3.33a.75.75 0 0 1-.53.25l-2.18-3.33a.75.75 0 0 1-.18-.59l.61-1.52a.75.75 0 0 1-.18-.59L6.75 15.51z"/>
+                                </svg>
+                                Stripe
+                            </div>
+                            <div class="payment-method" data-method="manual">
+                                <svg viewBox="0 0 24 24" fill="currentColor">
+                                    <rect x="1" y="3" width="7" height="5"/>
+                                    <rect x="11" y="3" width="7" height="5"/>
+                                    <rect x="21" y="3" width="7" height="5"/>
+                                    <rect x="1" y="12" width="7" height="5"/>
+                                    <rect x="11" y="12" width="7" height="5"/>
+                                    <rect x="21" y="12" width="7" height="5"/>
+                                    <rect x="1" y="21" width="7" height="5"/>
+                                    <rect x="11" y="21" width="7" height="5"/>
+                                    <rect x="21" y="21" width="7" height="5"/>
+                                </svg>
+                                Paiement manuel (ex: virement)
+                            </div>
+                        </div>
+
+                        <div id="manual-payment-details" class="mt-4 p-4 bg-gray-900/50 rounded-lg hidden">
+                            <p class="text-gray-400 text-sm">Référence de transaction : MANUAL-{{ order.id if 'order' in dir() else 'N/A' }}</p>
+                            <p class="text-gray-500 text-xs mt-2">Après validation de votre paiement, un token de téléchargement vous sera envoyé.</p>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-primary">
+                        Payer {{ total | currency_format }} FCFA
+                    </button>
+                </form>
+            </div>
+
+            <!-- Résumé du panier -->
+            <div class="mt-8 p-6 bg-gray-900/50 rounded-lg">
+                <h3 class="text-semibold mb-3">Résumé</h3>
+                <p class="text-gray-400 text-sm">3 produits ajoutés</p>
+                <p class="text-right mt-2">
+                    <span class="font-medium">Total :</span>
+                    <span class="price-tag">{{ total | currency_format }} FCFA</span>
+                </p>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Initialiser Stripe Elements si la méthode Stripe est sélectionnée
+        let stripe = null;
+        let elements = null;
+        let clientSecret = '';
+
+        document.querySelectorAll('.payment-method').forEach(method => {
+            method.addEventListener('click', function() {
+                document.querySelectorAll('.payment-method').forEach(m => m.classList.remove('selected'));
+                this.classList.add('selected');
+                const methodName = this.dataset.method;
+
+                if (methodName === 'stripe') {
+                    // Initialiser Stripe
+                    fetch('/create-intent', { method: 'POST' })
+                        .then(res => res.json())
+                        .then(data => {
+                            if (data.success) {
+                                clientSecret = data.client_secret;
+                                stripe = Stripe('{{ publishable_key }}');
+                                elements = stripe.elements({
+                                    locale: 'fr',
+                                });
+                                const paymentElement = elements.create('payment', {
+                                    layout: {
+                                        type: 'tabs'
+                                    }
+                                });
+                                paymentElement.mount('#card-element');
+
+                                // Gérer le submit du formulaire
+                                document.getElementById('payment-form').addEventListener('submit', async e => {
+                                    e.preventDefault();
+                                    setLoading(true);
+                                    try {
+                                        const { error, paymentIntent } = await stripe.confirmPayment({
+                                            elements,
+                                            confirmParams: {
+                                                return_url: window.location.href + '?success=true',
+                                            }
+                                        });
+
+                                        if (error) {
+                                            document.getElementById('payment-errors').textContent = error.message;
+                                            setLoading(false);
+                                        } else {
+                                            // Attendre la confirmation
+                                            setTimeout(() => {
+                                                window.location.href = window.location.href;
+                                            }, 3000);
+                                        }
+                                    } catch (err) {
+                                        document.getElementById('payment-errors').textContent = 'Erreur serveur';
+                                        setLoading(false);
+                                    }
+                                });
+                            }
+                        });
+                } else {
+                    // Mode manuel - marquer la commande comme payée
+                    if (clientSecret) {
+                        // Marquer comme payée
+                        fetch('/mark-paid', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ client_secret: clientSecret })
+                        })
+                            .then(res => res.json())
+                            .then(data => {
+                                if (data.success) {
+                                    alert('Paiement enregistré ! Vous recevrez un email avec votre lien de téléchargement.');
+                                    window.location.href = '/';
+                                }
+                            });
+                    }
+                }
+            });
+        });
+
+        function setLoading(isLoading) {
+            const btn = document.querySelector('button[type="submit"]');
+            if (isLoading) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner"></span> En cours...';
+            } else {
+                btn.disabled = false;
+                btn.innerHTML = 'Payer {{ total | currency_format }} FCFA';
+            }
+        }
+    </script>
+</body>
+</html>

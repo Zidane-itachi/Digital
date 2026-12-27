@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.env
+*.db
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Fichiers sensibles
+.env*
+
+# Uploads/stockage (sauf .gitkeep si nécessaire)
+private_storage/downloads/*
+
+# Temporaire
+instance/
+
+# Migrations (si Alembic)
+/migrations/

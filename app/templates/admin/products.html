@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion des produits - DigiStore Admin</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --bg-secondary: #12121a;
+            --fg: #e8e8f0;
+            --muted: #6b6b80;
+            --accent: #ff6b35;
+            --accent-hover: #e55a2b;
+            --danger: #ef4444;
+            --card: #1a1a24;
+            --border: #2a2a3a;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .bg-pattern {
+            position: fixed;
+            inset: 0;
+            background-image:
+                radial-gradient(circle at 20% 80%, rgba(255, 107, 53, 0.03) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(255, 107, 53, 0.02) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .nav-link { position: relative; }
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: var(--accent);
+            transition: width 0.3s ease;
+        }
+        .nav-link:hover::after { width: 100%; }
+
+        .page-title { font-size: 24px; font-weight: 600; margin-bottom: 24px; }
+
+        .form-input {
+            width: 100%;
+            padding: 14px 16px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--fg);
+            font-size: 14px;
+            margin-bottom: 12px;
+            transition: border-color 0.2s ease;
+        }
+        .form-input:focus { outline: none; border-color: var(--accent); }
+        .form-input::placeholder { color: var(--muted); }
+
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+            padding: 14px 24px;
+            border-radius: 8px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 14px;
+            width: 100%;
+            transition: background 0.2s ease;
+        }
+        .btn-primary:hover { background: var(--accent-hover); }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--muted);
+            padding: 14px 24px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            font-weight: 500;
+            cursor: pointer;
+            font-size: 14px;
+            width: 100%;
+            transition: all 0.2s ease;
+        }
+        .btn-secondary:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .alert { padding: 12px; border-radius: 8px; margin-bottom: 16px; }
+        .alert-success { background: rgba(34, 197, 94, 0.1); border: 1px solid #22c55e; color: #22c55e; }
+        .alert-error { background: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; color: #ef4444; }
+
+        .product-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 16px;
+        }
+        .product-card-img {
+            width: 100%;
+            height: 150px;
+            background: var(--bg-secondary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--muted);
+            font-size: 14px;
+        }
+        .product-card-body { padding: 16px; }
+        .product-card-name { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+        .product-card-type { color: var(--muted); font-size: 12px; }
+        .product-card-price { color: var(--accent); font-weight: 700; font-size: 14px; }
+
+        .status-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .status-active { background: rgba(34, 197, 94, 0.2); color: #22c55e; }
+        .status-inactive { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+
+        .action-btn {
+            padding: 6px 12px;
+            font-size: 12px;
+            border-radius: 4px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .action-btn-view { background: var(--bg-secondary); color: var(--fg); }
+        .action-btn-edit { background: rgba(59, 130, 246, 0.2); color: #3b82f6; }
+        .action-btn-delete { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+    </style>
+</head>
+<body>
+    <!-- Background pattern -->
+    <div class="bg-pattern"></div>
+
+    <!-- Sidebar -->
+    <aside class="sidebar w-64 flex flex-col border-right border-gray-900/30">
+        <div class="p-6 border-b border-gray-900/20">
+            <a href="/auth/admin" class="text-2xl font-bold tracking-tight">
+                <span class="text-accent">Digi</span>Store Admin
+            </a>
+            <p class="text-xs text-gray-400 mt-2">Tableau de bord</p>
+        </div>
+
+        <nav class="flex-1">
+            <a href="/admin/dashboard" class="sidebar-link active" aria-label="Tableau de bord">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+                Tableau de bord
+            </a>
+            <a href="/admin/products" class="sidebar-link" aria-label="Produits">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="6" width="18" height="18" rx="2" ry="2"></rect>
+                    <circle cx="8.5" cy="8.5" r=".5"></circle>
+                    <circle cx="15.5" cy="15.5" r=".5"></circle>
+                </svg>
+                Produits
+            </a>
+            <a href="/admin/orders" class="sidebar-link" aria-label="Commandes">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                    <circle cx="12" cy="7" r="3"></circle>
+                </svg>
+                Commandes
+            </a>
+        </nav>
+
+        <div class="p-6 border-t border-gray-900/20">
+            <a href="/auth/logout" class="text-sm text-gray-400 hover:text-white transition-colors w-full text-center py-2" aria-label="Déconnexion">
+                Déconnexion
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="ml-64 p-8">
+        <div class="max-w-3xl mx-auto">
+
+            <!-- Page Header -->
+            <div class="mb-8">
+                <h1 class="page-title">Gestion des produits</h1>
+                <p class="text-gray-400 text-sm mt-1">Ajoutez, modifiez ou supprimez vos produits en vente</p>
+            </div>
+
+            <!-- Filtres -->
+            <div class="bg-card p-6 rounded-lg border border-gray-900/30 mb-8">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <select class="form-input" id="filter-status">
+                            <option value="tous">Tous les produits</option>
+                            <option value="actifs">Actifs</option>
+                            <option value="inactifs">Inactifs</option>
+                        </select>
+                    </div>
+                    <div>
+                        <input type="text" class="form-input" placeholder="Rechercher par nom..." id="search-products">
+                    </div>
+                    <div>
+                        <button onclick="openProductModal()" class="btn-primary">Ajouter un produit</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tableau des produits -->
+            <div class="bg-card p-6 rounded-lg border border-gray-900/30">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full">
+                        <thead>
+                            <tr class="text-xs text-gray-400 uppercase">
+                                <th class="py-3">Nom</th>
+                                <th class="py-3">Type</th>
+                                <th class="py-3">Prix (FCFA)</th>
+                                <th class="py-3">Statut</th>
+                                <th class="py-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="products-table">
+                            <!-- Produits chargés par JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- État vide -->
+            <div id="empty-state" class="text-center py-12 text-gray-400 hidden">
+                Aucun produit trouvé
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal d'ajout/modification -->
+    <div id="product-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden">
+        <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-card p-8 rounded-lg w-full max-w-md border border-gray-900/30">
+            <h2 class="text-2xl font-bold mb-6">Nouveau produit</h2>
+
+            <form id="product-form">
+                <input type="hidden" id="product-id">
+
+                <div class="space-y-4 mb-4">
+                    <input type="text" class="form-input" id="product-name" placeholder="Nom du produit" required>
+                    <textarea class="form-input" id="product-description" rows="3" placeholder="Description" required></textarea>
+
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-2">Type</label>
+                            <select class="form-input" id="product-type">
+                                <option value="ebook">Ebook</option>
+                                <option value="pdf">PDF</option>
+                                <option value="template">Template</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-2">Prix (en centimes)</label>
+                            <input type="number" class="form-input" id="product-price" min="1" placeholder="ex: 1500">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-2">Couverture (URL)</label>
+                            <input type="text" class="form-input" id="product-cover" placeholder="https://example.com/cover.jpg">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-2">Actif</label>
+                            <select class="form-input" id="product-active">
+                                <option value="true">Oui</option>
+                                <option value="false">Non</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-6">
+                    <button type="submit" class="btn-primary">Enregistrer</button>
+                    <button type="button" onclick="closeProductModal()" class="btn-secondary ml-2">Annuler</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Données produits statiques (seraient chargées via API en production)
+        const products = [
+            { id: 1, name: 'Guide Django Débutant', type: 'ebook', price: 1500, active: true, description: 'Apprenez Django en 7 jours' },
+            { id: 2, name: 'Template Portfolio Moderne', type: 'template', price: 800, active: true, description: 'HTML/CSS moderne' },
+            { id: 3, name: 'PDF de Référence Python', type: 'pdf', price: 1200, active: true, description: 'Concepts essentiels Python' }
+        ];
+
+        // Charger les produits dans le tableau
+        function loadProducts() {
+            const tbody = document.getElementById('products-table');
+            const empty = document.getElementById('empty-state');
+
+            if (products.length === 0) {
+                tbody.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+
+            empty.classList.add('hidden');
+            tbody.innerHTML = products.map((p, i) => `
+                <tr class="border-b border-gray-900/30">
+                    <td class="py-3 font-medium">${p.name}</td>
+                    <td class="py-3">${p.type}</td>
+                    <td class="py-3">${(p.price / 100).toLocaleString()} FCFA</td>
+                    <td class="py-3">
+                        <span class="status-badge status-${p.active ? 'active' : 'inactive'}">
+                            ${p.active ? 'Actif' : 'Inactif'}
+                        </span>
+                    </td>
+                    <td class="py-3 text-right">
+                        <button onclick="openProductModal(${p.id}, true)" class="action-btn action-btn-view">Voir</button>
+                        <button onclick="openProductModal(${p.id}, false)" class="action-btn action-btn-edit">Modifier</button>
+                        <button onclick="deleteProduct(${p.id})" class="action-btn action-btn-delete">Supprimer</button>
+                    </td>
+                </tr>
+            `).join('');
+
+            // Gestion du filtre
+            document.getElementById('filter-status').addEventListener('change', filterProducts);
+            document.getElementById('search-products').addEventListener('input', filterProducts);
+        }
+
+        function filterProducts() {
+            const status = document.getElementById('filter-status').value;
+            const search = document.getElementById('search-products').value.toLowerCase();
+            const rows = document.querySelectorAll('#products-table tr');
+
+            rows.forEach(row => {
+                const name = row.cells[0].textContent.toLowerCase();
+                const type = row.cells[1].textContent.toLowerCase();
+                const active = row.cells[3].textContent.includes('Actif');
+
+                const matchesStatus = status === 'tous' || (status === 'actifs' && active) || (status === 'inactifs' && !active);
+                const matchesSearch = name.includes(search) || type.includes(search);
+
+                row.style.display = (matchesStatus && matchesSearch) ? '' : 'none';
+            });
+        }
+
+        function openProductModal(productId = null, isEdit = false) {
+            const modal = document.getElementById('product-modal');
+            const form = document.getElementById('product-form');
+
+            // Réinitialiser le formulaire
+            form.reset();
+            document.getElementById('product-id').value = '';
+            document.getElementById('product-name').disabled = false;
+
+            if (isEdit && productId) {
+                const product = products.find(p => p.id === productId);
+                if (product) {
+                    document.getElementById('product-id').value = product.id;
+                    document.getElementById('product-name').value = product.name;
+                    document.getElementById('product-description').value = product.description || '';
+                    document.getElementById('product-type').value = product.type;
+                    document.getElementById('product-price').value = product.price;
+                    document.getElementById('product-cover').value = product.cover_image || '';
+                    document.getElementById('product-active').value = product.active ? 'true' : 'false';
+                }
+            }
+
+            modal.classList.remove('hidden');
+            document.getElementById('product-name').focus();
+        }
+
+        function closeProductModal() {
+            document.getElementById('product-modal').classList.add('hidden');
+        }
+
+        function deleteProduct(productId) {
+            if (confirm('Voulez-vous vraiment supprimer ce produit ?')) {
+                const product = products.find(p => p.id === productId);
+                if (product) {
+                    products.splice(products.indexOf(product), 1);
+                    loadProducts();
+                    alert('Produit supprimé avec succès.');
+                }
+            }
+        }
+
+        // Soumission du formulaire
+        document.getElementById('product-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const id = document.getElementById('product-id').value;
+            const product = {
+                id: id ? parseInt(id) : Date.now(),
+                name: document.getElementById('product-name').value,
+                description: document.getElementById('product-description').value,
+                type: document.getElementById('product-type').value,
+                price: parseInt(document.getElementById('product-price').value) || 0,
+                active: document.getElementById('product-active').value === 'true',
+                cover_image: document.getElementById('product-cover').value || undefined
+            };
+
+            if (id) {
+                // Modifier existant
+                const idx = products.findIndex(p => p.id === parseInt(id));
+                if (idx !== -1) {
+                    products[idx] = product;
+                    alert('Produit mis à jour avec succès.');
+                }
+            } else {
+                // Nouveau produit
+                products.push(product);
+                alert('Produit ajouté avec succès.');
+            }
+
+            closeProductModal();
+            loadProducts();
+        });
+
+        // Initialisation
+        document.addEventListener('DOMContentLoaded', loadProducts);
+    </script>
+</body>
+</html>
