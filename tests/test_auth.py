@@ -1,8 +1,8 @@
 import pytest
 from app import create_app
 from extensions import db
-from models import User
-from forms import RegistrationForm, LoginForm
+from app.models import User
+from app.forms import RegistrationForm, LoginForm
 
 @pytest.fixture
 def app():

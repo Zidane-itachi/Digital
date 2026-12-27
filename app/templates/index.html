@@ -217,13 +217,18 @@
             </a>
 
             <div class="hidden md:flex items-center gap-8">
-                <a href="#" class="nav-bounce nav-link text-gray-400 hover:text-white transition-colors">Accueil</a>
-                <a href="#" class="nav-bounce nav-link text-gray-400 hover:text-white transition-colors">Catalogue</a>
-            </div>
-
-            <div class="flex items-center gap-3">
-                <a href="/login" class="btn-secondary text-sm py-2 px-4">Connexion</a>
-                <a href="/register" class="btn-primary text-sm py-2 px-4">Inscription</a>
+  <a href="/" class="nav-bounce nav-link text-gray-400 hover:text-white transition-colors">Accueil</a>
+  <a href="/#catalogue" class="nav-bounce nav-link text-gray-400 hover:text-white transition-colors">Catalogue</a>
+  </div>
+  
+  <div class="flex items-center gap-3">
+  {% if 'user_id' in session %}
+  <a href="/cart" class="btn-secondary text-sm py-2 px-4">Panier</a>
+  <a href="/logout" class="btn-primary text-sm py-2 px-4">Déconnexion</a>
+  {% else %}
+  <a href="/login" class="btn-secondary text-sm py-2 px-4">Connexion</a>
+  <a href="/register" class="btn-primary text-sm py-2 px-4">Inscription</a>
+  {% endif %}
             </div>
         </div>
     </nav>

@@ -1,7 +1,7 @@
 from flask import Blueprint, render_template, redirect, url_for, request, flash, session
 from extensions import db
-from models import User, Order
-from forms import RegistrationForm, LoginForm
+from app.models import User, Order
+from app.forms import RegistrationForm, LoginForm
 from werkzeug.security import generate_password_hash, check_password_hash
 
 
@@ -12,7 +12,7 @@ bp = Blueprint('auth', __name__, url_prefix='/auth')
 def login():
     """Page de connexion."""
     if 'user_id' in session:
-        return redirect(url_for('index'))
+        return redirect(url_for('main.index'))
 
     form = LoginForm()
     if form.validate_on_submit():
@@ -22,7 +22,7 @@ def login():
             session['user_role'] = user.role
             flash(f'Bienvenue {user.email} !', 'success')
             next_page = request.args.get('next')
-            return redirect(next_page or url_for('index'))
+            return redirect(next_page or url_for('main.index'))
         flash('Identifiants invalides.', 'danger')
     return render_template('login.html', form=form)
 
@@ -31,7 +31,7 @@ def login():
 def register():
     """Page d'inscription."""
     if 'user_id' in session:
-        return redirect(url_for('index'))
+        return redirect(url_for('main.index'))
 
     form = RegistrationForm()
     if form.validate_on_submit():
@@ -45,7 +45,7 @@ def register():
         session['user_id'] = user.id
         session['user_role'] = user.role
         flash('Inscription réussie !', 'success')
-        return redirect(url_for('index'))
+        return redirect(url_for('main.index'))
     return render_template('register.html', form=form)
 
 
@@ -55,7 +55,7 @@ def logout():
     session.pop('user_id', None)
     session.pop('user_role', None)
     flash('Déconnexion réussie !', 'success')
-    return redirect(url_for('index'))
+    return redirect(url_for('main.index'))
 
 
 @bp.route('/profile')
@@ -77,9 +77,9 @@ def admin_dashboard():
     """Tableau de bord administrateur."""
     if 'user_id' not in session or session.get('user_role') != 'admin':
         flash('Accès réservé aux administrateurs.', 'danger')
-        return redirect(url_for('index'))
+        return redirect(url_for('main.index'))
 
-    from models import Product
+    from app.models import Product
 
     total_products = Product.query.count()
     active_products = Product.query.filter_by(is_active=True).count()

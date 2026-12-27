@@ -1,7 +1,7 @@
 import pytest
 from app import create_app
 from extensions import db
-from models import User, Product
+from app.models import User, Product
 
 @pytest.fixture
 def app():

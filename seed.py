@@ -2,7 +2,7 @@ import os
 from werkzeug.security import generate_password_hash
 from app import create_app
 from extensions import db
-from models import User, Product
+from app.models import User, Product
 
 
 def seed():

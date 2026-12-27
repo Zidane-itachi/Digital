@@ -1,7 +1,7 @@
 import os
 from flask import Flask
 from extensions import db, migrate
-from config import config_by_name
+from app.config import config_by_name
 
 
 def create_app(config_name='development'):
@@ -23,5 +23,10 @@ def create_app(config_name='development'):
 
     from app.auth import bp as auth_bp
     app.register_blueprint(auth_bp)  # url_prefix='/auth' défini dans le blueprint
+
+    # Pas de migrations Alembic dans le dépôt : créer les tables manquantes
+    from app import models  # noqa: F401
+    with app.app_context():
+        db.create_all()
 
     return app

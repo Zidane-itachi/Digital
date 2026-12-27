@@ -1,9 +1,9 @@
 import os
-import os
-from flask import Blueprint, render_template, redirect, url_for, request, flash, jsonify, session, send_from_directory
+from functools import wraps
+from flask import Blueprint, render_template, redirect, url_for, request, flash, jsonify, session, send_from_directory, current_app, abort
 from extensions import db
-from models import User, Product, Order, OrderItem, DownloadToken
-from forms import RegistrationForm, LoginForm
+from app.models import User, Product, Order, OrderItem, DownloadToken
+from app.forms import RegistrationForm, LoginForm
 from werkzeug.security import generate_password_hash, check_password_hash
 import stripe
 import uuid
@@ -31,36 +31,77 @@ def save_cart(cart):
     session['cart'] = cart
 
 
+def configure_stripe():
+    """Charge la clé Stripe depuis la config ; retourne False si absente."""
+    stripe_keys['secret_key'] = current_app.config.get('STRIPE_SECRET_KEY') or None
+    stripe_keys['public_key'] = current_app.config.get('STRIPE_PUBLIC_KEY') or None
+    stripe.api_key = stripe_keys['secret_key']
+    return bool(stripe.api_key)
+
+
+def to_stripe_amount(total_cents):
+    # XOF is a zero-decimal currency in Stripe: amounts are whole francs, not cents.
+    return total_cents // 100
+
+
+def admin_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if 'user_id' not in session:
+            flash('Veuillez vous connecter d\'abord.', 'warning')
+            return redirect(url_for('main.login'))
+        user = User.query.get(session['user_id'])
+        if not user or user.role != 'admin':
+            abort(403)
+        return view(*args, **kwargs)
+    return wrapped
+
+
 # --- Routes Auth / Utilisateurs ---
 
+def first_form_error(form):
+    for errors in form.errors.values():
+        if errors:
+            return errors[0]
+    return 'Données invalides.'
+
+
+# The login and register pages submit with fetch() and expect JSON responses.
 @main_bp.route('/register', methods=['GET', 'POST'])
 def register():
     form = RegistrationForm()
-    if form.validate_on_submit():
-        user = User(
-            email=form.email.data,
-            password_hash=generate_password_hash(form.password.data),
-            role='client'
-        )
-        db.session.add(user)
-        db.session.commit()
-        flash('Inscription réussie !', 'success')
-        return redirect(url_for('main.index'))
-    return render_template('register.html', form=form)
+    if request.method == 'GET':
+        return render_template('register.html', form=form)
+    if not form.validate():
+        return jsonify({'error': first_form_error(form)}), 400
+    email = form.email.data.strip().lower()
+    if User.query.filter_by(email=email).first():
+        return jsonify({'error': 'Un compte existe déjà avec cet email.'}), 409
+    user = User(
+        email=email,
+        password_hash=generate_password_hash(form.password.data),
+        role='client'
+    )
+    db.session.add(user)
+    db.session.commit()
+    return jsonify({'message': 'Inscription réussie ! Vous pouvez vous connecter.'}), 201
 
 
 @main_bp.route('/login', methods=['GET', 'POST'])
 def login():
     form = LoginForm()
-    if form.validate_on_submit():
-        user = User.query.filter_by(email=form.email.data).first()
-        if user and check_password_hash(user.password_hash, form.password.data):
-            session['user_id'] = user.id
-            session['user_role'] = user.role
-            flash(f'Bienvenue {user.email} !', 'success')
-            return redirect(url_for('main.index'))
-        flash('Identifiants invalides.', 'danger')
-    return render_template('login.html', form=form)
+    if request.method == 'GET':
+        return render_template('login.html', form=form)
+    if not form.validate():
+        return jsonify({'error': first_form_error(form)}), 400
+    user = User.query.filter_by(email=form.email.data.strip().lower()).first()
+    if not user or not check_password_hash(user.password_hash, form.password.data):
+        return jsonify({'error': 'Identifiants invalides.'}), 401
+    session.clear()
+    session['user_id'] = user.id
+    session['user_role'] = user.role
+    session['user_email'] = user.email
+    return jsonify({'message': f'Bienvenue {user.email} !'})
 
 
 @main_bp.route('/logout')
@@ -121,7 +162,7 @@ def cart():
                 'quantity': quantity,
                 'subtotal_cents': subtotal
             })
-    return render_template('cart.html', items=items, total=total, publishable_key=stripe_keys['public_key'])
+    return render_template('cart.html', items=items, cart_items=items, total=total, publishable_key=stripe_keys['public_key'])
 
 
 @main_bp.route('/cart/add/<int:product_id>', methods=['POST'])
@@ -133,7 +174,7 @@ def cart_add(product_id):
     product = Product.query.get(product_id)
     if product:
         flash(f'{product.name} ajouté au panier !', 'success')
-    return redirect(url_for('main.index'))
+    return redirect(url_for('main.cart'))
 
 
 @main_bp.route('/cart/remove/<int:product_id>', methods=['POST'])
@@ -144,7 +185,7 @@ def cart_remove(product_id):
         del cart[str(product_id)]
         save_cart(cart)
     flash('Produit retiré du panier.', 'info')
-    return redirect(url_for('cart'))
+    return redirect(url_for('main.cart'))
 
 
 @main_bp.route('/cart/clear', methods=['POST'])
@@ -179,16 +220,21 @@ def checkout():
         })
 
     if request.method == 'POST':
-        # Création d'un PaymentIntent Stripe
+        user_id = session.get('user_id')
+        if not user_id or not User.query.get(user_id):
+            return jsonify({'success': False, 'error': 'Veuillez vous connecter pour acheter.'}), 401
+        if not cart_items:
+            return jsonify({'success': False, 'error': 'Panier vide'}), 400
+        if not configure_stripe():
+            return jsonify({'success': False, 'error': 'Le paiement n\'est pas configuré.'}), 503
+
         intent = stripe.PaymentIntent.create(
-            amount=total,
+            amount=to_stripe_amount(total),
             currency='xof',
             automatic_payment_methods={'enabled': True},
             metadata={f'product_{i}': str(item['product'].id) for i, item in enumerate(cart_items)}
         )
 
-        # Création de la commande (utilisateur connecté ou invité)
-        user_id = session.get('user_id', 1)  # 1 pour l'invité (fallback)
         order = Order(
             user_id=user_id,
             stripe_payment_intent_id=intent.id,
@@ -209,6 +255,7 @@ def checkout():
                 quantity=quantity
             )
             db.session.add(item_obj)
+            db.session.flush()
 
             # Création du token de téléchargement
             token = DownloadToken(
@@ -223,13 +270,14 @@ def checkout():
         # Vider le panier
         save_cart({})
 
+        # Download links are only usable once /mark-paid confirms payment with Stripe.
         return jsonify({
             'success': True,
             'order_id': order.id,
             'client_secret': intent.client_secret,
-            'token': token.token
         })
 
+    configure_stripe()
     return render_template('checkout.html',
                          cart_items=cart_items,
                          total=total,
@@ -240,8 +288,17 @@ def checkout():
 
 @main_bp.route('/download/<token>')
 def download(token):
-    from models import DownloadToken
+    from app.utils import get_private_download_path
+
     dt = DownloadToken.query.filter_by(token=token).first_or_404()
+    order = dt.order_item.order
+
+    if order.user_id != session.get('user_id'):
+        abort(404)
+
+    if order.status != 'paid':
+        flash('Cette commande n\'est pas encore payée.', 'warning')
+        return redirect(url_for('main.index'))
 
     if dt.used:
         flash('Ce token a déjà été utilisé.', 'danger')
@@ -251,45 +308,16 @@ def download(token):
         flash('Ce lien de téléchargement a expiré.', 'danger')
         return redirect(url_for('main.index'))
 
-    # Marquer comme utilisé
-    dt.used = True
-    dt.downloaded_at = datetime.now(timezone.utc).replace(tzinfo=None)
-    db.session.commit()
-
-    # Récupérer le fichier depuis le stockage privé
-    from app.utils import get_private_download_path, file_exists_in_private_storage
-    item = dt.order_item
-    product = item.product
-    filename = product.cover_image.split('/')[-1] if product.cover_image else f'product_{product.id}.bin'
-
-    if file_exists_in_private_storage(filename):
-        return redirect(f'/internal/download/{filename}?token={token}')
-    else:
+    product = dt.order_item.product
+    filename = os.path.basename(product.cover_image) if product.cover_image else f'product_{product.id}.bin'
+    file_path = get_private_download_path(filename)
+    if not os.path.exists(file_path):
         flash('Le fichier n\'est pas disponible pour ce produit.', 'warning')
         return redirect(url_for('main.index'))
 
-
-@main_bp.route('/internal/download/<filename>')
-def internal_download(filename):
-    # Vérifier que le token est valide (via query param)
-    token = request.args.get('token')
-    if not token:
-        return jsonify({'error': 'Token manquant'}), 401
-
-    dt = DownloadToken.query.filter_by(token=token).first()
-    if not dt:
-        return jsonify({'error': 'Token invalide'}), 401
-
-    if dt.used:
-        return jsonify({'error': 'Token déjà utilisé'}), 400
-
-    if dt.expires_at and datetime.now(timezone.utc).replace(tzinfo=None) > dt.expires_at:
-        return jsonify({'error': 'Token expiré'}), 400
-
-    # Servir le fichier
-    file_path = get_private_download_path(filename)
-    if not os.path.exists(file_path):
-        return jsonify({'error': 'Fichier introuvable'}), 404
+    dt.used = True
+    dt.downloaded_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    db.session.commit()
 
     return send_from_directory(
         os.path.dirname(file_path),
@@ -320,9 +348,12 @@ def create_intent():
         if product:
             total += product.price_cents * quantity
 
+    if not configure_stripe():
+        return jsonify({'success': False, 'error': 'Le paiement n\'est pas configuré.'}), 503
+
     try:
         intent = stripe.PaymentIntent.create(
-            amount=total,
+            amount=to_stripe_amount(total),
             currency='xof',
             automatic_payment_methods={'enabled': True}
         )
@@ -330,41 +361,65 @@ def create_intent():
             'success': True,
             'client_secret': intent.client_secret
         })
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)})
+    except stripe.error.StripeError:
+        current_app.logger.exception('Stripe PaymentIntent creation failed')
+        return jsonify({'success': False, 'error': 'Erreur de paiement.'}), 502
 
 
 @main_bp.route('/mark-paid', methods=['POST'])
 def mark_paid():
-    """Marque une commande comme payée après validation manuelle."""
-    data = request.get_json()
+    """Marque la commande de l'utilisateur comme payée après vérification auprès de Stripe."""
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'success': False, 'error': 'Non authentifié'}), 401
+    if not configure_stripe():
+        return jsonify({'success': False, 'error': 'Le paiement n\'est pas configuré.'}), 503
+
+    data = request.get_json(silent=True) or {}
     client_secret = data.get('client_secret')
+    if not isinstance(client_secret, str) or '_secret_' not in client_secret:
+        return jsonify({'success': False, 'error': 'Paiement invalide'}), 400
+    intent_id = client_secret.split('_secret_')[0]
+
+    order = Order.query.filter_by(stripe_payment_intent_id=intent_id, user_id=user_id).first()
+    if not order:
+        return jsonify({'success': False, 'error': 'Commande introuvable'}), 404
+    if order.status == 'paid':
+        return jsonify({'success': True, 'order_id': order.id})
 
     try:
-        # Récupérer la commande par le client secret
-        order = Order.query.order_by(Order.id.desc()).filter_by(status='pending').first()
-        if order:
-            order.status = 'paid'
-            db.session.commit()
-            return jsonify({'success': True, 'order_id': order.id})
-        return jsonify({'success': False, 'error': 'Aucune commande en attente'})
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)})
+        intent = stripe.PaymentIntent.retrieve(intent_id)
+    except stripe.error.StripeError:
+        current_app.logger.exception('Stripe PaymentIntent retrieval failed')
+        return jsonify({'success': False, 'error': 'Erreur de paiement.'}), 502
+
+    if (intent.status != 'succeeded'
+            or intent.client_secret != client_secret
+            or intent.currency != 'xof'
+            or intent.amount_received != to_stripe_amount(order.total_cents)):
+        return jsonify({'success': False, 'error': 'Paiement non confirmé'}), 402
+
+    order.status = 'paid'
+    db.session.commit()
+    return jsonify({'success': True, 'order_id': order.id})
 
 
 # Filtre Jinja2 pour le formatage devise
+@main_bp.app_template_filter('currency_format')
+def currency_format(cents):
+    """Formate un montant en centimes en FCFA."""
+    return f"{(cents or 0) / 100:.0f}"
+
+
 @main_bp.context_processor
 def utility_processor():
-    def currency_format(cents):
-        """Formate un montant en centimes en FCFA."""
-        return f"{cents / 100:.0f}"
-
     return dict(currency_format=currency_format)
 
 
 # --- Routes Administration ---
 
 @main_bp.route('/admin/dashboard')
+@admin_required
 def admin_dashboard():
     """Tableau de bord administrateur."""
     # Statistiques
@@ -385,6 +440,7 @@ def admin_dashboard():
 
 
 @main_bp.route('/admin/products')
+@admin_required
 def admin_products():
     """Gestion des produits."""
     products = Product.query.all()
@@ -392,6 +448,7 @@ def admin_products():
 
 
 @main_bp.route('/admin/orders')
+@admin_required
 def admin_orders():
     """Gestion des commandes."""
     orders = Order.query.order_by(Order.id.desc()).all()
